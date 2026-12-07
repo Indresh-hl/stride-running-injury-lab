@@ -1,0 +1,21 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# Next.js build output
+/.next/
+/out/
+
+# Local environment & logs
+.env*
+npm-debug.log*
+*.tsbuildinfo
+next-env.d.ts
+
+# Local agent skill folders (installed locally per workspace)
+/.agents/
+
+# OS files
+.DS_Store
+Thumbs.db

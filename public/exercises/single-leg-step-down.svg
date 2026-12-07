@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="40%" r="65%">
+      <stop offset="0%" stop-color="#142138"/>
+      <stop offset="100%" stop-color="#0b1220"/>
+    </radialGradient>
+    <radialGradient id="muscleGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fb7185" stop-opacity="0.95"/>
+      <stop offset="70%" stop-color="#f43f5e" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#d4a78a"/>
+      <stop offset="100%" stop-color="#9e7056"/>
+    </linearGradient>
+    <marker id="cyanArrow" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto">
+      <path d="M0,1 L9,5 L0,9 Z" fill="#38bdf8"/>
+    </marker>
+  </defs>
+
+  <rect width="800" height="600" fill="url(#bgGlow)"/>
+  <!-- Floor perspective grid -->
+  <g stroke="#1e293b" stroke-width="1" opacity="0.65">
+    <line x1="60" y1="530" x2="740" y2="530"/>
+    <line x1="90" y1="555" x2="710" y2="555"/>
+    <line x1="180" y1="505" x2="100" y2="590"/>
+    <line x1="330" y1="505" x2="300" y2="590"/>
+    <line x1="470" y1="505" x2="500" y2="590"/>
+    <line x1="620" y1="505" x2="700" y2="590"/>
+  </g>
+
+  <!-- 20 cm Step Box -->
+  <polygon points="220,440 430,440 450,425 240,425" fill="#273549" stroke="#475569" stroke-width="1.5"/>
+  <rect x="220" y="440" width="210" height="90" fill="#182235" stroke="#334155" stroke-width="1.5"/>
+  <polygon points="430,440 450,425 450,515 430,530" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+
+  <!-- Runner Silhouette: Single-leg Step-Down -->
+  <!-- Hovering opposite leg reaching heel toward floor -->
+  <path d="M405,295 C430,340 448,405 462,482 L495,485 L475,498 L442,494 C422,425 398,358 378,312 Z" fill="url(#skin)" opacity="0.88"/>
+  <!-- Stance leg (on box) slightly flexed -->
+  <path d="M322,290 C318,335 304,368 312,388 C318,405 322,422 320,432 L365,432 C368,410 364,378 352,355 C358,332 365,310 365,290 Z" fill="url(#skin)"/>
+  <!-- Stance shoe -->
+  <path d="M312,430 L376,430 C385,430 390,438 386,442 L308,442 Z" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+  <!-- Compression shorts -->
+  <path d="M310,235 L398,235 L412,302 L368,308 L360,285 L350,308 L305,302 Z" fill="#1f2937" stroke="#374151" stroke-width="1.5"/>
+  <!-- Torso & Arms (hands on hips, pelvis level) -->
+  <path d="M318,128 C340,122 372,122 392,128 L398,236 L310,236 Z" fill="url(#skin)"/>
+  <!-- Left & Right bent arms to hips -->
+  <path d="M318,136 L278,192 L310,238" fill="none" stroke="url(#skin)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M392,136 L432,192 L398,238" fill="none" stroke="url(#skin)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Head -->
+  <circle cx="355" cy="92" r="26" fill="url(#skin)"/>
+  <path d="M332,85 C332,68 378,66 378,86 C370,75 340,75 332,85 Z" fill="#1e293b"/>
+
+  <!-- Highlighted Target Muscles: Stance Quad + Glute Medius -->
+  <ellipse cx="336" cy="336" rx="22" ry="42" fill="url(#muscleGlow)"/>
+  <ellipse cx="316" cy="252" rx="18" ry="20" fill="url(#muscleGlow)"/>
+
+  <!-- Cyan Alignment & Motion Arrows -->
+  <!-- Knee alignment guide line -->
+  <line x1="336" y1="305" x2="336" y2="430" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5 5" opacity="0.7"/>
+  <!-- Level pelvis guide -->
+  <line x1="295" y1="235" x2="415" y2="235" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 4" opacity="0.75"/>
+  <!-- Downward control arrow next to hovering heel -->
+  <line x1="518" y1="400" x2="518" y2="495" stroke="#38bdf8" stroke-width="4" marker-end="url(#cyanArrow)"/>
+</svg>

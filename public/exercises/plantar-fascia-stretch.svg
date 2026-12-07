@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="40%" r="65%">
+      <stop offset="0%" stop-color="#142138"/>
+      <stop offset="100%" stop-color="#0b1220"/>
+    </radialGradient>
+    <radialGradient id="fasciaGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fb7185" stop-opacity="0.95"/>
+      <stop offset="65%" stop-color="#f43f5e" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#d4a78a"/>
+      <stop offset="100%" stop-color="#9e7056"/>
+    </linearGradient>
+    <marker id="cyanArrow" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto">
+      <path d="M0,1 L9,5 L0,9 Z" fill="#38bdf8"/>
+    </marker>
+  </defs>
+
+  <rect width="800" height="600" fill="url(#bgGlow)"/>
+  <!-- Floor perspective grid -->
+  <g stroke="#1e293b" stroke-width="1" opacity="0.65">
+    <line x1="60" y1="530" x2="740" y2="530"/>
+    <line x1="90" y1="560" x2="710" y2="560"/>
+    <line x1="200" y1="505" x2="120" y2="590"/>
+    <line x1="400" y1="505" x2="400" y2="590"/>
+    <line x1="600" y1="505" x2="680" y2="590"/>
+  </g>
+
+  <!-- Minimalist Bench/Chair -->
+  <rect x="210" y="340" width="160" height="18" rx="4" fill="#273549" stroke="#475569" stroke-width="1.5"/>
+  <rect x="225" y="358" width="14" height="172" fill="#182235"/>
+  <rect x="340" y="358" width="14" height="172" fill="#182235"/>
+
+  <!-- Seated Athlete with Right Foot Crossed Over Left Thigh -->
+  <!-- Support Left Leg -->
+  <path d="M295,335 L435,335 C450,335 456,348 455,365 L455,515 L425,515 L425,375 L295,375 Z" fill="url(#skin)" opacity="0.82"/>
+  <!-- Left shoe on floor -->
+  <path d="M418,512 L485,512 C495,512 498,528 492,530 L416,530 Z" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+
+  <!-- Shorts & Torso -->
+  <path d="M235,295 L360,295 L370,355 L235,355 Z" fill="#1f2937" stroke="#374151" stroke-width="1.5"/>
+  <path d="M242,165 C270,158 308,162 325,175 L335,296 L242,296 Z" fill="url(#skin)"/>
+  <circle cx="284" cy="126" r="27" fill="url(#skin)"/>
+  <path d="M260,118 C264,98 308,100 310,120 C298,109 270,109 260,118 Z" fill="#1e293b"/>
+
+  <!-- Crossed Right Leg resting across left thigh, bare foot angled up -->
+  <path d="M325,315 C375,305 428,318 452,338 L428,365 C398,348 355,342 322,345 Z" fill="url(#skin)"/>
+  <!-- Bare right foot & dorsiflexed toes -->
+  <path d="M432,332 C460,312 505,275 538,248 C548,240 558,248 552,260 C538,284 498,334 468,362 C452,374 432,366 426,352 Z" fill="url(#skin)"/>
+  <!-- Pulled back toes -->
+  <path d="M532,250 C542,232 558,225 566,232 C572,238 564,252 550,262 Z" fill="url(#skin)"/>
+
+  <!-- Arm reaching forward to gently pull toes back -->
+  <path d="M298,195 L395,245 L538,242" fill="none" stroke="url(#skin)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Second arm supporting heel/arch -->
+  <path d="M268,205 L360,290 L446,352" fill="none" stroke="url(#skin)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+
+  <!-- Highlighted Plantar Fascia Band -->
+  <path d="M454,358 Q498,312 538,262" fill="none" stroke="#f43f5e" stroke-width="10" stroke-linecap="round" opacity="0.9"/>
+  <ellipse cx="496" cy="312" rx="46" ry="18" transform="rotate(-44 496 312)" fill="url(#fasciaGlow)"/>
+
+  <!-- Cyan Curved Stretch Arrow pulling toes toward shin -->
+  <path d="M582,255 Q575,205 530,198" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" marker-end="url(#cyanArrow)"/>
+</svg>
