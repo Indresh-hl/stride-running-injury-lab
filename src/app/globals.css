@@ -1,31 +1,142 @@
 @import "tailwindcss";
 
-:root {
-  color-scheme: dark;
-  --font-system: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/barlow-400-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/barlow-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/barlow-500-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/barlow-500-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/barlow-600-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/barlow-600-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/barlow-700-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/barlow-700-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
-  /* Apple & Emil Kowalski Motion Tokens */
+@font-face {
+  font-family: "Public Sans";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/public-sans-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Public Sans";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/public-sans-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  color-scheme: light;
+
+  --font-display: "Barlow", system-ui, -apple-system, sans-serif;
+  --font-body: "Public Sans", system-ui, -apple-system, sans-serif;
+
+  /* Motion Tokens */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
-  /* Semantic Color System */
-  --bg-stage: #000000;
-  --surface-elevated: #111318;
-  --surface-elevated-2: #181b22;
-  --border-separator: rgba(255, 255, 255, 0.09);
-  --text-primary: #f5f5f7;
-  --text-secondary: rgba(245, 245, 247, 0.72);
-  --text-tertiary: rgba(245, 245, 247, 0.56);
-  --system-blue: #0a84ff;
-  --system-cyan: #5ac8fa;
-  --system-red: #ff453a;
-  --system-amber: #ff9f0a;
-  --system-green: #30d158;
+  /* Daylight Clinical Studio Surfaces (White Background) */
+  --bg-canvas: #ffffff;
+  --surface-1: #f6f8fb;
+  --surface-2: #ebeef4;
+  --surface-chrome: rgba(255, 255, 255, 0.9);
+  --surface-dock: rgba(255, 255, 255, 0.9);
+  --surface-hover: rgba(15, 23, 42, 0.06);
+  --border-subtle: rgba(15, 23, 42, 0.11);
+  --border-strong: rgba(15, 23, 42, 0.24);
 
-  --scrollbar-thumb: rgba(255, 255, 255, 0.22);
-  --scrollbar-track: #05070a;
-  accent-color: var(--system-blue);
+  /* Three Text Tones (WCAG AA+ on white & light slate surfaces) */
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  /* Semantic Color System:
+     - One Blue for Actions
+     - Red ONLY for Injured / Pain / Red Flags
+     - Amber ONLY for Weak Links
+     - Neutrals for everything else */
+  --color-action: #1668e3;
+  --color-action-hover: #1256bd;
+  --color-action-text: #1355ba;
+  --color-action-soft: rgba(22, 104, 227, 0.1);
+  --color-action-border: rgba(22, 104, 227, 0.3);
+
+  --color-injured: #dc2626;
+  --color-injured-text: #b91c1c;
+  --color-injured-soft: rgba(220, 38, 38, 0.09);
+  --color-injured-border: rgba(220, 38, 38, 0.3);
+
+  --color-weak: #d97706;
+  --color-weak-text: #b45309;
+  --color-weak-soft: rgba(217, 119, 6, 0.11);
+  --color-weak-border: rgba(217, 119, 6, 0.34);
+
+  /* Consistent Geometry */
+  --radius-panel: 16px;
+  --radius-card: 12px;
+  --radius-control: 10px;
+  --radius-pill: 9999px;
+
+  --scrollbar-thumb: rgba(15, 23, 42, 0.22);
+  --scrollbar-track: #f1f5f9;
+  accent-color: var(--color-action);
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
@@ -48,113 +159,143 @@
 
 html,
 body {
-  font-family: var(--font-system);
-  background-color: var(--bg-stage);
+  font-family: var(--font-body);
+  font-size: 16px;
+  background-color: var(--bg-canvas);
   color: var(--text-primary);
   line-height: 1.5;
-  min-height: 100%;
+  min-block-size: 100%;
   overflow-x: hidden;
 }
 
-.font-mono {
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-variant-numeric: tabular-nums;
-}
-
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Optical Typography Scale (Apple HIG + Emil Cheatsheet) */
-.apple-headline {
-  font-size: clamp(1.875rem, 1.25rem + 2.1vw, 3.125rem);
+/* Typography Hierarchy */
+.type-display {
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 1.25rem + 1.8vw, 2.85rem);
   font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1.08;
   text-wrap: balance;
 }
 
-.apple-section-title {
-  font-size: clamp(1.375rem, 1.1rem + 1vw, 2rem);
+.type-page-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 1.15rem + 1vw, 2.125rem);
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.15;
   text-wrap: balance;
 }
 
-.apple-prose {
-  max-width: 62ch;
+.type-heading {
+  font-family: var(--font-display);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.24;
+  text-wrap: balance;
+}
+
+.type-subheading {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.type-body {
+  font-size: 0.9375rem;
+  line-height: 1.55;
   text-wrap: pretty;
-  letter-spacing: 0em;
+  max-inline-size: 66ch;
 }
 
-.label-micro {
-  font-size: 0.75rem;
-  letter-spacing: 0.01em;
+.type-body-sm {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  text-wrap: pretty;
 }
 
-/* Functional Layer ONLY: Apple Liquid Glass (Regular & Clear variants) */
-.glass-chrome-regular {
-  background: rgba(20, 22, 28, 0.78);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow:
-    0 24px 64px rgba(0, 0, 0, 0.68),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+.type-control {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.2;
 }
 
-.glass-chrome-clear {
-  background: rgba(24, 27, 34, 0.56);
-  backdrop-filter: blur(14px) saturate(155%);
-  -webkit-backdrop-filter: blur(14px) saturate(155%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow:
-    0 12px 36px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+/* Monospace strictly for numbers & tabular metrics */
+.font-mono-num {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Content Layer ONLY: Standard elevated opaque surfaces (never glass!) */
+/* Functional Surfaces */
+.chrome-bar {
+  background: var(--surface-chrome);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.chrome-panel {
+  background: var(--surface-chrome);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.14);
+}
+
+.chrome-dock {
+  background: var(--surface-dock);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
+}
+
+/* Content Surfaces */
 .surface-card {
-  background-color: var(--surface-elevated);
-  border: 1px solid var(--border-separator);
+  background-color: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
 }
 
 .surface-card-nested {
-  background-color: var(--surface-elevated-2);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  background-color: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
 }
 
-/* Scroll edge fade inside scrollable functional sheet */
 .scroll-edge-fade {
   mask-image: linear-gradient(
     to bottom,
     transparent,
-    black 14px,
-    black calc(100% - 14px),
+    black 10px,
+    black calc(100% - 10px),
     transparent
   );
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent,
-    black 14px,
-    black calc(100% - 14px),
+    black 10px,
+    black calc(100% - 10px),
     transparent
   );
 }
 
-/* Tactile Press & Pointer-Gated Hover (Emil Design Eng) */
+/* Interactive states */
 .pressable {
   transition:
-    transform 160ms var(--ease-out),
-    background-color 160ms ease,
-    border-color 160ms ease,
-    color 160ms ease,
-    opacity 160ms ease;
+    transform 150ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
 }
 
 .pressable:active {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -162,15 +303,16 @@ body {
     transform: translateY(-1px);
   }
   .pressable-lift:active {
-    transform: scale(0.97);
+    transform: scale(0.98);
   }
 }
 
-/* Reduced Transparency & Increased Contrast Fallbacks (Apple HIG §14) */
+/* Accessibility & User Preferences */
 @media (prefers-reduced-transparency: reduce) {
-  .glass-chrome-regular,
-  .glass-chrome-clear {
-    background: #14171f;
+  .chrome-bar,
+  .chrome-panel,
+  .chrome-dock {
+    background: var(--bg-canvas);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
@@ -178,15 +320,10 @@ body {
 
 @media (prefers-contrast: more) {
   :root {
-    --border-separator: rgba(255, 255, 255, 0.28);
-    --text-secondary: rgba(255, 255, 255, 0.88);
-    --text-tertiary: rgba(255, 255, 255, 0.78);
-  }
-  .glass-chrome-regular,
-  .glass-chrome-clear,
-  .surface-card,
-  .surface-card-nested {
-    border-color: rgba(255, 255, 255, 0.3);
+    --border-subtle: rgba(15, 23, 42, 0.28);
+    --border-strong: rgba(15, 23, 42, 0.5);
+    --text-secondary: #334155;
+    --text-muted: #475569;
   }
 }
 
@@ -202,10 +339,21 @@ body {
   }
 }
 
-/* Accessible focus indicator */
+@media (forced-colors: active) {
+  .chrome-bar,
+  .chrome-panel,
+  .chrome-dock,
+  .surface-card,
+  .surface-card-nested {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}
+
 :where(a:any-link, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 3px solid var(--system-blue);
-  outline-offset: 3px;
+  outline: 3px solid var(--color-action);
+  outline-offset: 2px;
 }
 
 .visually-hidden:where(:not(:focus-within, :active)) {
@@ -227,6 +375,6 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(12px);
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(8px);
 }

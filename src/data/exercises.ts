@@ -84,7 +84,7 @@ export const EXERCISES: Record<string, ExerciseDefinition> = {
     id: 'single-leg-step-down',
     name: 'Controlled Single-Leg Step-Down',
     category: 'strength',
-    imagePath: '/exercises/single-leg-step-down.svg',
+    imagePath: '/exercises/single-leg-step-down.jpg',
     targetMuscles: ['Quadriceps', 'Gluteus Medius', 'Gluteus Maximus'],
     equipment: '15–20 cm (6–8 in) step or box',
     setupCues: [
@@ -164,7 +164,7 @@ export const EXERCISES: Record<string, ExerciseDefinition> = {
     id: 'standing-calf-raise-hsr',
     name: 'Heavy Slow Resistance Standing Calf Raise',
     category: 'eccentric',
-    imagePath: '/exercises/standing-calf-raise-hsr.svg',
+    imagePath: '/exercises/standing-calf-raise-hsr.jpg',
     targetMuscles: ['Gastrocnemius', 'Soleus', 'Achilles Tendon'],
     equipment: 'Step or calf block + backpack/dumbbells (flat floor if Insertional Achilles)',
     setupCues: [
@@ -223,7 +223,7 @@ export const EXERCISES: Record<string, ExerciseDefinition> = {
     id: 'plantar-fascia-stretch',
     name: 'Plantar Fascia Specific Stretch',
     category: 'mobility',
-    imagePath: '/exercises/plantar-fascia-stretch.svg',
+    imagePath: '/exercises/plantar-fascia-stretch.jpg',
     targetMuscles: ['Plantar Fascia', 'Intrinsic Foot Flexors'],
     equipment: 'Chair (performed seated, especially before first morning steps)',
     setupCues: [

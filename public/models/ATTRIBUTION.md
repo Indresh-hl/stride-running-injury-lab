@@ -8,6 +8,9 @@ BodyParts3D, © The Database Center for Life Science licensed under CC Attributi
 - Model/data license: [CC BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en). `muscles.glb` is an adaptation and is shared under the same license.
 - Original work: Mitsuhashi et al., “BodyParts3D: 3D structure database for anatomical concepts”, Nucleic Acids Research 37 (2009), D782–D785. [DOI](https://doi.org/10.1093/nar/gkn613).
 
-Changes by OrganUI: selected 428 muscle and tendon meshes and combined them into 177 structures, welded duplicate STL vertices, simplified geometry to within 0.8 mm of the source with meshoptimizer, recentered and uniformly scaled coordinates, changed axes from Z-up to Y-up, recomputed smooth normals, assigned illustrative colors, and converted STL to GLB. No sculpting or invented anatomy.
+Changes by OrganUI & STRIDE:
+- `muscles.glb`: selected 428 muscle and tendon meshes and combined them into 177 structures, welded duplicate STL vertices, simplified geometry to within 0.8 mm of the source with meshoptimizer, recentered and uniformly scaled coordinates (`scale = 0.004`), changed axes from Z-up to Y-up, recomputed smooth normals, assigned illustrative colors, and converted STL to GLB.
+- `skeleton.glb`: re-exported into the exact same unified coordinate space (`scale = 0.004`) as `muscles.glb` and `body.glb` with calibrated patellar proportions.
+- `body.glb`: derived from BodyParts3D `FMA7163.stl` (skin surface) in the exact same unified coordinate space (`scale = 0.004`), simplified with meshoptimizer and smooth-normal recomputed. No sculpting or invented anatomy.
 
 The MIT license for original application code does not relicense this model or its derived screenshots. Preserve this attribution, the license link and the modification notice when redistributing the model or images of it. DBCLS does not endorse this demonstration. The source can contain missing or incorrect anatomical representations.

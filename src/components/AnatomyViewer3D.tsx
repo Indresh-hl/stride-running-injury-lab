@@ -2,18 +2,23 @@
 
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
-import { Html, OrbitControls, useGLTF } from '@react-three/drei'
+import { OrbitControls, useGLTF } from '@react-three/drei'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import * as THREE from 'three'
 import {
   ANATOMICAL_ZONES,
+  LOWER_LIMB_MUSCLES,
+  TENDON_FASCIA_MESHES,
   formatAnatomyLabel,
+  isHeadOrHandBone,
+  isHeadOrHandMuscle,
+  isLowerLimbBone,
   resolveHitToSpot,
 } from '@/data/anatomyRegions'
 import type { AnatomicalZoneId, InjuryProfile } from '@/types/clinical'
-import { Eye, Layers, RotateCcw, Scan } from 'lucide-react'
+import { Activity, Bone, RotateCcw, User } from 'lucide-react'
 
-export type ViewerMode = 'lens' | 'xray' | 'bones'
+export type ViewerMode = 'body' | 'muscle' | 'bones'
 export type CameraPreset = 'front' | 'back' | 'left' | 'right'
 
 interface AnatomyViewer3DProps {
@@ -23,227 +28,28 @@ interface AnatomyViewer3DProps {
   viewerMode: ViewerMode
   highlightWeakLinks: boolean
   hasDrawerOpen: boolean
-  onSelectSpot: (zoneId: AnatomicalZoneId, meshId: string, hitPoint: [number, number, number]) => void
+  onSelectSpot: (
+    zoneId: AnatomicalZoneId,
+    meshId: string,
+    hitPoint: [number, number, number]
+  ) => void
   onChangeMode: (mode: ViewerMode) => void
   onResetView: () => void
 }
 
-const SKELETON_SCALE = 1.6
-const SKELETON_OFFSET: [number, number, number] = [-0.000044, 0.000609, 0.050941]
+const DESKTOP_FULL_POS: [number, number, number] = [-0.95, -0.22, 13.0]
+const DESKTOP_FULL_TARGET: [number, number, number] = [-0.95, -0.32, 0]
+const MOBILE_FULL_POS: [number, number, number] = [0, -0.18, 14.8]
+const MOBILE_FULL_TARGET: [number, number, number] = [0, -0.3, 0]
 
-const FULL_BODY_POS = new THREE.Vector3(-0.45, 0.25, 11.6)
-const FULL_BODY_TARGET = new THREE.Vector3(-0.45, 0.15, 0)
-
-const CAMERA_PRESETS: Record<CameraPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
-  front: { pos: [-0.45, 0.25, 11.6], target: [-0.45, 0.15, 0] },
-  back: { pos: [-0.45, 0.25, -11.6], target: [-0.45, 0.15, 0] },
-  left: { pos: [11.2, 0.15, 0.3], target: [0, 0.05, 0] },
-  right: { pos: [-11.2, 0.15, 0.3], target: [0, 0.05, 0] },
-}
-
-interface SharedLensUniforms {
-  uHoverPoint: { value: THREE.Vector3 }
-  uHoverActive: { value: number }
-  uLockedPoint: { value: THREE.Vector3 }
-  uLockedActive: { value: number }
-  uLensRadius: { value: number }
-  uFullXray: { value: number }
-  uBonesOnly: { value: number }
-  uScanY: { value: number }
-  uScanActive: { value: number }
-}
-
-function createMuscleLensMaterial(
-  shared: SharedLensUniforms,
-  role: 'normal' | 'pain' | 'weak'
-): THREE.ShaderMaterial {
-  const roleVal = role === 'pain' ? 1.0 : role === 'weak' ? 2.0 : 0.0
-  return new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: true,
-    side: THREE.DoubleSide,
-    uniforms: {
-      ...shared,
-      uRole: { value: roleVal },
-    },
-    vertexShader: `
-      varying vec3 vWorldPos;
-      varying vec3 vWorldNormal;
-      varying vec3 vViewDir;
-      void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
-        vWorldNormal = normalize(mat3(modelMatrix) * normal);
-        vViewDir = normalize(cameraPosition - wp.xyz);
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uHoverPoint;
-      uniform float uHoverActive;
-      uniform vec3 uLockedPoint;
-      uniform float uLockedActive;
-      uniform float uLensRadius;
-      uniform float uFullXray;
-      uniform float uBonesOnly;
-      uniform float uScanY;
-      uniform float uScanActive;
-      uniform float uRole;
-
-      varying vec3 vWorldPos;
-      varying vec3 vWorldNormal;
-      varying vec3 vViewDir;
-
-      void main() {
-        vec3 N = normalize(vWorldNormal);
-        vec3 V = normalize(vViewDir);
-        float ndotv = abs(dot(N, V));
-        float fresnel = pow(1.0 - ndotv, 2.2);
-
-        // Studio three-point lighting
-        vec3 L1 = normalize(vec3(0.55, 0.8, 0.7));
-        vec3 L2 = normalize(vec3(-0.7, 0.25, -0.5));
-        float key = max(dot(N, L1), 0.0);
-        float rim = max(dot(N, L2), 0.0);
-
-        // Sculptural titanium-graphite physical surface
-        vec3 bodyColor = vec3(0.24, 0.27, 0.33) + vec3(0.46, 0.49, 0.56) * key + vec3(0.16, 0.28, 0.42) * rim + vec3(0.20, 0.28, 0.38) * fresnel;
-
-        // Compute lens factor (localized around cursor OR locked spot)
-        float hoverMask = 0.0;
-        float ringGlow = 0.0;
-        if (uHoverActive > 0.5) {
-          float d = distance(vWorldPos, uHoverPoint);
-          hoverMask = max(hoverMask, 1.0 - smoothstep(uLensRadius * 0.72, uLensRadius, d));
-          ringGlow = max(ringGlow, 1.0 - smoothstep(0.0, 0.045, abs(d - uLensRadius * 0.92)));
-        }
-        if (uLockedActive > 0.5) {
-          float d2 = distance(vWorldPos, uLockedPoint);
-          float lockRad = uLensRadius * 1.18;
-          hoverMask = max(hoverMask, 1.0 - smoothstep(lockRad * 0.72, lockRad, d2));
-          ringGlow = max(ringGlow, 0.65 * (1.0 - smoothstep(0.0, 0.045, abs(d2 - lockRad * 0.92))));
-        }
-
-        // Intro flash scan beam
-        float scanGlow = 0.0;
-        if (uScanActive > 0.5) {
-          float sd = abs(vWorldPos.y - uScanY);
-          scanGlow = 1.0 - smoothstep(0.0, 0.26, sd);
-          hoverMask = max(hoverMask, scanGlow * 0.75);
-        }
-
-        float xrayAmount = clamp(max(uFullXray, hoverMask), 0.0, 1.0);
-
-        // X-Ray Ghost color (Apple cyan holographic)
-        vec3 xrayCyan = vec3(0.18, 0.68, 0.98) * (0.35 + fresnel * 1.35);
-        float xrayAlpha = clamp(0.11 + fresnel * 0.44, 0.08, 0.58);
-
-        // Highlighted Role colors inside X-ray or selected state
-        vec3 finalColor = bodyColor;
-        float finalAlpha = 1.0;
-
-        if (uBonesOnly > 0.5 && uRole < 0.5) {
-          discard;
-        }
-
-        if (uRole > 1.5) {
-          // Weak-link stabilizer muscle (Warm Amber)
-          vec3 amber = vec3(0.98, 0.62, 0.06) * (0.45 + 0.65 * key + 0.5 * fresnel);
-          finalColor = mix(bodyColor, amber, max(xrayAmount, 0.85));
-          finalAlpha = 0.96;
-        } else if (uRole > 0.5) {
-          // Primary injured/selected muscle (Coral Crimson)
-          vec3 coral = vec3(0.98, 0.24, 0.24) * (0.45 + 0.7 * key + 0.45 * fresnel);
-          finalColor = mix(bodyColor, coral, max(xrayAmount, 0.78));
-          finalAlpha = 0.95;
-        } else if (xrayAmount > 0.01) {
-          finalColor = mix(bodyColor, xrayCyan, xrayAmount);
-          finalAlpha = mix(1.0, xrayAlpha, xrayAmount);
-        }
-
-        // Crisp optical scan ring & intro flash highlight
-        finalColor += vec3(0.35, 0.82, 1.0) * (ringGlow * 0.85 + scanGlow * 0.9);
-        finalAlpha = clamp(finalAlpha + ringGlow * 0.45, 0.06, 1.0);
-
-        gl_FragColor = vec4(finalColor, finalAlpha);
-      }
-    `,
-  })
-}
-
-function createBoneLensMaterial(
-  shared: SharedLensUniforms,
-  highlighted: boolean
-): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: true,
-    side: THREE.DoubleSide,
-    uniforms: {
-      ...shared,
-      uHighlighted: { value: highlighted ? 1.0 : 0.0 },
-    },
-    vertexShader: `
-      varying vec3 vWorldPos;
-      varying vec3 vWorldNormal;
-      varying vec3 vViewDir;
-      void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
-        vWorldNormal = normalize(mat3(modelMatrix) * normal);
-        vViewDir = normalize(cameraPosition - wp.xyz);
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uHoverPoint;
-      uniform float uHoverActive;
-      uniform vec3 uLockedPoint;
-      uniform float uLockedActive;
-      uniform float uLensRadius;
-      uniform float uFullXray;
-      uniform float uBonesOnly;
-      uniform float uScanY;
-      uniform float uScanActive;
-      uniform float uHighlighted;
-
-      varying vec3 vWorldPos;
-      varying vec3 vWorldNormal;
-      varying vec3 vViewDir;
-
-      void main() {
-        float vis = max(uFullXray, uBonesOnly);
-
-        if (uHoverActive > 0.5) {
-          float d = distance(vWorldPos, uHoverPoint);
-          vis = max(vis, 1.0 - smoothstep(uLensRadius * 0.75, uLensRadius * 0.98, d));
-        }
-        if (uLockedActive > 0.5) {
-          float d2 = distance(vWorldPos, uLockedPoint);
-          float lockRad = uLensRadius * 1.18;
-          vis = max(vis, 1.0 - smoothstep(lockRad * 0.75, lockRad * 0.98, d2));
-        }
-        if (uScanActive > 0.5) {
-          float sd = abs(vWorldPos.y - uScanY);
-          vis = max(vis, 1.0 - smoothstep(0.0, 0.24, sd));
-        }
-
-        if (vis < 0.05) discard;
-
-        vec3 N = normalize(vWorldNormal);
-        vec3 V = normalize(vViewDir);
-        float fresnel = pow(1.0 - abs(dot(N, V)), 1.8);
-        vec3 L1 = normalize(vec3(0.5, 0.8, 0.7));
-        float key = max(dot(N, L1), 0.0);
-
-        vec3 ivory = vec3(0.76, 0.86, 0.94) * (0.45 + 0.55 * key) + vec3(0.35, 0.78, 1.0) * fresnel * 0.5;
-        vec3 focusBone = vec3(0.45, 0.88, 1.0) * (0.65 + 0.45 * key + fresnel * 0.5);
-        vec3 col = mix(ivory, focusBone, uHighlighted);
-
-        gl_FragColor = vec4(col, clamp(vis, 0.0, 0.96));
-      }
-    `,
-  })
+const CAMERA_PRESETS: Record<
+  CameraPreset,
+  { pos: [number, number, number]; target: [number, number, number] }
+> = {
+  front: { pos: [-0.95, -0.22, 13.0], target: [-0.95, -0.32, 0] },
+  back: { pos: [-0.95, -0.22, -13.0], target: [-0.95, -0.32, 0] },
+  left: { pos: [12.4, -0.22, 0.3], target: [0, -0.32, 0] },
+  right: { pos: [-12.4, -0.22, 0.3], target: [0, -0.32, 0] },
 }
 
 function KineticChainArc({
@@ -258,101 +64,154 @@ function KineticChainArc({
     const end = new THREE.Vector3(...to)
     const mid = start.clone().lerp(end, 0.5)
     mid.x += start.x < 0 ? -0.34 : 0.34
-    mid.z += 0.22
+    mid.z += 0.24
     const curve = new THREE.QuadraticBezierCurve3(start, mid, end)
-    return new THREE.TubeGeometry(curve, 32, 0.015, 10, false)
+    return new THREE.TubeGeometry(curve, 36, 0.015, 10, false)
   }, [from, to])
+
+  useEffect(() => {
+    return () => {
+      tubeGeo.dispose()
+    }
+  }, [tubeGeo])
 
   return (
     <mesh geometry={tubeGeo}>
-      <meshBasicMaterial color="#ff9f0a" transparent opacity={0.88} />
+      <meshStandardMaterial
+        color="#d97706"
+        emissive="#92400e"
+        emissiveIntensity={0.45}
+        roughness={0.35}
+      />
     </mesh>
   )
 }
 
-function CameraAndIntroRig({
+function useIsCompactViewport() {
+  const [compact, setCompact] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)')
+    const sync = () => setCompact(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
+  return compact
+}
+
+function CameraRig({
   selectedZoneId,
-  lockedPoint,
+  selectedInjury,
+  highlightWeakLinks,
   presetTrigger,
   preset,
   hasDrawerOpen,
+  isCompactViewport,
   controlsRef,
-  sharedUniforms,
   runnerGroupRef,
 }: {
   selectedZoneId: AnatomicalZoneId | null
-  lockedPoint: [number, number, number] | null
+  selectedInjury: InjuryProfile | null
+  highlightWeakLinks: boolean
   presetTrigger: number
   preset: CameraPreset | null
   hasDrawerOpen: boolean
+  isCompactViewport: boolean
   controlsRef: React.RefObject<OrbitControlsImpl | null>
-  sharedUniforms: SharedLensUniforms
   runnerGroupRef: React.RefObject<THREE.Group | null>
 }) {
   const { camera } = useThree()
-  const desiredPos = useRef(FULL_BODY_POS.clone())
-  const desiredTarget = useRef(FULL_BODY_TARGET.clone())
+  const desiredPos = useRef(new THREE.Vector3(...DESKTOP_FULL_POS))
+  const desiredTarget = useRef(new THREE.Vector3(...DESKTOP_FULL_TARGET))
   const isAnimating = useRef(false)
-  const introProgress = useRef(0)
   const introDone = useRef(false)
+  const introProgress = useRef(0)
 
-  // Check reduced motion preference once
   useEffect(() => {
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     if (reduced) {
       introProgress.current = 1
       introDone.current = true
-      sharedUniforms.uScanActive.value = 0
       if (runnerGroupRef.current) runnerGroupRef.current.position.set(0, 0, 0)
-    } else {
-      sharedUniforms.uScanActive.value = 1
-      sharedUniforms.uScanY.value = 3.5
-      if (runnerGroupRef.current) runnerGroupRef.current.position.set(0, 0, -1.5)
+    } else if (runnerGroupRef.current) {
+      runnerGroupRef.current.position.set(0, 0, -0.9)
     }
-  }, [sharedUniforms, runnerGroupRef])
+  }, [runnerGroupRef])
 
   useEffect(() => {
     if (selectedZoneId) {
       const zone = ANATOMICAL_ZONES[selectedZoneId]
-      const focusY = lockedPoint ? lockedPoint[1] : zone.hotspot[1]
-      const focusZ = lockedPoint ? lockedPoint[2] * 0.45 : zone.hotspot[2] * 0.4
-      const target = new THREE.Vector3(hasDrawerOpen ? 0.38 : 0, focusY, focusZ)
+      const hasGluteWeakLink =
+        highlightWeakLinks &&
+        Boolean(selectedInjury?.xrayTargets.weakLinkMeshes.some((m) => m.includes('gluteus')))
+
+      let targetY = zone.cameraTarget[1]
+      let dist = zone.cameraDistance
+
+      if (
+        hasGluteWeakLink &&
+        (selectedZoneId === 'shin' ||
+          selectedZoneId === 'calf-achilles' ||
+          selectedZoneId === 'foot-ankle')
+      ) {
+        targetY = -1.42
+        dist = Math.max(dist, 6.7)
+      }
+
+      const targetX =
+        zone.cameraTarget[0] + (hasDrawerOpen && !isCompactViewport ? 0.88 : 0)
+      const adjustedY = targetY + (hasDrawerOpen && isCompactViewport ? -1.25 : 0)
+      const adjustedDist =
+        dist + (hasDrawerOpen && !isCompactViewport ? 0.45 : isCompactViewport ? 2.35 : 0)
+
+      const target = new THREE.Vector3(targetX, adjustedY, zone.cameraTarget[2])
       const dir = new THREE.Vector3(...zone.cameraDirection).normalize()
+
       desiredTarget.current.copy(target)
-      desiredPos.current.copy(target).addScaledVector(dir, zone.cameraDistance + 1.35)
+      desiredPos.current.copy(target).addScaledVector(dir, adjustedDist)
       isAnimating.current = true
     } else if (presetTrigger === 0) {
-      desiredPos.current.copy(FULL_BODY_POS)
-      desiredTarget.current.copy(FULL_BODY_TARGET)
+      const pos = isCompactViewport ? MOBILE_FULL_POS : DESKTOP_FULL_POS
+      const tgt = isCompactViewport ? MOBILE_FULL_TARGET : DESKTOP_FULL_TARGET
+      desiredPos.current.set(...pos)
+      desiredTarget.current.set(...tgt)
       isAnimating.current = true
     }
-  }, [selectedZoneId, lockedPoint, hasDrawerOpen, presetTrigger])
+  }, [
+    selectedZoneId,
+    selectedInjury,
+    highlightWeakLinks,
+    hasDrawerOpen,
+    isCompactViewport,
+    presetTrigger,
+  ])
 
   useEffect(() => {
     if (preset && presetTrigger > 0) {
-      const p = CAMERA_PRESETS[preset]
-      desiredPos.current.set(...p.pos)
-      desiredTarget.current.set(...p.target)
+      if (preset === 'front' && isCompactViewport && !selectedZoneId) {
+        desiredPos.current.set(...MOBILE_FULL_POS)
+        desiredTarget.current.set(...MOBILE_FULL_TARGET)
+      } else {
+        const p = CAMERA_PRESETS[preset]
+        desiredPos.current.set(...p.pos)
+        desiredTarget.current.set(...p.target)
+      }
       isAnimating.current = true
     }
-  }, [preset, presetTrigger])
+  }, [preset, presetTrigger, isCompactViewport, selectedZoneId])
 
   useFrame((_, delta) => {
-    // 1. Cinematic entrance: runner glides into stage + single top-to-bottom X-ray flash scan
     if (!introDone.current) {
-      introProgress.current = Math.min(1, introProgress.current + delta * 0.95)
+      introProgress.current = Math.min(1, introProgress.current + delta * 1.35)
       const ease = 1 - Math.pow(1 - introProgress.current, 3)
       if (runnerGroupRef.current) {
-        runnerGroupRef.current.position.z = -1.5 * (1 - ease)
+        runnerGroupRef.current.position.z = -0.9 * (1 - ease)
       }
-      sharedUniforms.uScanY.value = 3.5 - ease * 7.2
       if (introProgress.current >= 1) {
         introDone.current = true
-        sharedUniforms.uScanActive.value = 0
       }
     }
 
-    // 2. Smooth camera framing tween
     if (isAnimating.current && controlsRef.current) {
       const t = 1 - Math.exp(-5.5 * delta)
       camera.position.lerp(desiredPos.current, t)
@@ -385,8 +244,8 @@ function AnatomicalMaleRig({
   selectedZoneId,
   selectedInjury,
   selectedMeshId,
+  viewerMode,
   highlightWeakLinks,
-  sharedUniforms,
   runnerGroupRef,
   onHoverSpot,
   onSelectSpot,
@@ -394,14 +253,32 @@ function AnatomicalMaleRig({
   selectedZoneId: AnatomicalZoneId | null
   selectedInjury: InjuryProfile | null
   selectedMeshId: string | null
+  viewerMode: ViewerMode
   highlightWeakLinks: boolean
-  sharedUniforms: SharedLensUniforms
   runnerGroupRef: React.RefObject<THREE.Group | null>
-  onHoverSpot: (info: { zoneId: AnatomicalZoneId; meshId: string; point: [number, number, number] } | null) => void
-  onSelectSpot: (zoneId: AnatomicalZoneId, meshId: string, point: [number, number, number]) => void
+  onHoverSpot: (
+    info: { zoneId: AnatomicalZoneId; hoverLabel: string; meshId: string } | null
+  ) => void
+  onSelectSpot: (
+    zoneId: AnatomicalZoneId,
+    meshId: string,
+    point: [number, number, number]
+  ) => void
 }) {
+  const bodyGltf = useGLTF('/models/body.glb')
   const musclesGltf = useGLTF('/models/muscles.glb')
   const skeletonGltf = useGLTF('/models/skeleton.glb')
+
+  const bodyMeshes = useMemo(() => {
+    const list: { id: string; geometry: THREE.BufferGeometry }[] = []
+    bodyGltf.scene.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh
+        if (mesh.geometry) list.push({ id: mesh.name || 'body-surface', geometry: mesh.geometry })
+      }
+    })
+    return list
+  }, [bodyGltf])
 
   const muscleMeshes = useMemo(() => {
     const list: { id: string; geometry: THREE.BufferGeometry }[] = []
@@ -428,14 +305,121 @@ function AnatomicalMaleRig({
   }, [skeletonGltf])
 
   const materials = useMemo(() => {
-    return {
-      muscleNormal: createMuscleLensMaterial(sharedUniforms, 'normal'),
-      musclePain: createMuscleLensMaterial(sharedUniforms, 'pain'),
-      muscleWeak: createMuscleLensMaterial(sharedUniforms, 'weak'),
-      boneNormal: createBoneLensMaterial(sharedUniforms, false),
-      boneHighlight: createBoneLensMaterial(sharedUniforms, true),
+    // Realistic human skin tone + matte athletic compression shorts/briefs (isolated to pelvis, never touching hands)
+    const bodyHuman = new THREE.MeshPhysicalMaterial({
+      color: '#d49a7b',
+      roughness: 0.58,
+      metalness: 0.0,
+      clearcoat: 0.04,
+      clearcoatRoughness: 0.6,
+    })
+    bodyHuman.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vBodyWorldPos;')
+        .replace(
+          '#include <worldpos_vertex>',
+          '#include <worldpos_vertex>\nvBodyWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+        )
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vBodyWorldPos;')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+           float shortsTop = 1.0 - smoothstep(0.11, 0.14, vBodyWorldPos.y);
+           float shortsBottom = smoothstep(-0.68, -0.64, vBodyWorldPos.y);
+           float shortsWidth = 1.0 - smoothstep(0.60, 0.65, abs(vBodyWorldPos.x));
+           float shortsMask = shortsTop * shortsBottom * shortsWidth;
+           float waistBand = smoothstep(0.06, 0.09, vBodyWorldPos.y) * shortsTop * shortsWidth;
+           vec3 fabricCol = mix(vec3(0.032, 0.042, 0.065), vec3(0.065, 0.08, 0.115), waistBand);
+           diffuseColor.rgb = mix(diffuseColor.rgb, fabricCol, shortsMask);`
+        )
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+         float rTop = 1.0 - smoothstep(0.11, 0.14, vBodyWorldPos.y);
+         float rBot = smoothstep(-0.68, -0.64, vBodyWorldPos.y);
+         float rWid = 1.0 - smoothstep(0.60, 0.65, abs(vBodyWorldPos.x));
+         roughnessFactor = mix(roughnessFactor, 0.84, rTop * rBot * rWid);`
+      )
     }
-  }, [sharedUniforms])
+
+    return {
+      bodyHuman,
+
+      // Distinct anatomical tissue tones in Muscle layer
+      muscleRedPrimary: new THREE.MeshStandardMaterial({
+        color: '#a3363b',
+        roughness: 0.56,
+        metalness: 0.02,
+      }),
+      muscleRedDeep: new THREE.MeshStandardMaterial({
+        color: '#8c2a2e',
+        roughness: 0.6,
+        metalness: 0.02,
+      }),
+      // Muted context tone when another specific muscle is clicked so the clicked muscle pops cleanly
+      muscleSubduedA: new THREE.MeshStandardMaterial({
+        color: '#8e5558',
+        roughness: 0.68,
+        metalness: 0.0,
+      }),
+      muscleSubduedB: new THREE.MeshStandardMaterial({
+        color: '#7d494c',
+        roughness: 0.7,
+        metalness: 0.0,
+      }),
+      tendonPale: new THREE.MeshStandardMaterial({
+        color: '#e3dacb',
+        roughness: 0.45,
+        metalness: 0.02,
+      }),
+      muscleUpperMuted: new THREE.MeshStandardMaterial({
+        color: '#cbd5e1',
+        roughness: 0.72,
+        metalness: 0.0,
+        transparent: true,
+        opacity: 0.58,
+      }),
+
+      // Clicked / selected muscle stands out unmistakably from all other muscles
+      muscleClicked: new THREE.MeshStandardMaterial({
+        color: '#e11d48',
+        emissive: '#9f1239',
+        emissiveIntensity: 0.55,
+        roughness: 0.34,
+        metalness: 0.04,
+      }),
+      // Weak-link stabilizer muscle (Amber ONLY for weak links)
+      muscleWeak: new THREE.MeshStandardMaterial({
+        color: '#f59e0b',
+        emissive: '#92400e',
+        emissiveIntensity: 0.42,
+        roughness: 0.38,
+        metalness: 0.04,
+      }),
+
+      // Ivory Skeleton materials on white background
+      boneIvory: new THREE.MeshStandardMaterial({
+        color: '#ded5c3',
+        roughness: 0.52,
+        metalness: 0.02,
+      }),
+      boneHeadHandMuted: new THREE.MeshStandardMaterial({
+        color: '#cbd5e1',
+        roughness: 0.7,
+        metalness: 0.0,
+        transparent: true,
+        opacity: 0.52,
+      }),
+      boneHighlight: new THREE.MeshStandardMaterial({
+        color: '#93c5fd',
+        emissive: '#1668e3',
+        emissiveIntensity: 0.35,
+        roughness: 0.4,
+        metalness: 0.04,
+      }),
+    }
+  }, [])
 
   useEffect(() => {
     return () => {
@@ -444,17 +428,6 @@ function AnatomicalMaleRig({
   }, [materials])
 
   const activeZone = selectedZoneId ? ANATOMICAL_ZONES[selectedZoneId] : null
-
-  const primarySet = useMemo(() => {
-    const s = new Set<string>()
-    if (selectedInjury) {
-      selectedInjury.xrayTargets.primaryMuscles.forEach((m) => s.add(m))
-    } else if (activeZone) {
-      activeZone.xrayMuscles.forEach((m) => s.add(m))
-    }
-    if (selectedMeshId) s.add(selectedMeshId)
-    return s
-  }, [activeZone, selectedInjury, selectedMeshId])
 
   const weakLinkSet = useMemo(() => {
     const s = new Set<string>()
@@ -473,15 +446,17 @@ function AnatomicalMaleRig({
   const handlePointerMove = (e: ThreeEvent<PointerEvent>, meshId: string) => {
     e.stopPropagation()
     const pt: [number, number, number] = [e.point.x, e.point.y, e.point.z]
-    sharedUniforms.uHoverPoint.value.copy(e.point)
-    sharedUniforms.uHoverActive.value = 1
-    document.body.style.cursor = 'crosshair'
-    const zoneId = resolveHitToSpot(meshId, pt)
-    onHoverSpot({ zoneId, meshId, point: pt })
+    const hit = resolveHitToSpot(meshId, pt)
+    if (!hit) {
+      document.body.style.cursor = 'auto'
+      onHoverSpot(null)
+      return
+    }
+    document.body.style.cursor = 'pointer'
+    onHoverSpot({ zoneId: hit.zoneId, hoverLabel: hit.hoverLabel, meshId })
   }
 
   const handlePointerOut = () => {
-    sharedUniforms.uHoverActive.value = 0
     document.body.style.cursor = 'auto'
     onHoverSpot(null)
   }
@@ -489,8 +464,9 @@ function AnatomicalMaleRig({
   const handleClick = (e: ThreeEvent<MouseEvent>, meshId: string) => {
     e.stopPropagation()
     const pt: [number, number, number] = [e.point.x, e.point.y, e.point.z]
-    const zoneId = resolveHitToSpot(meshId, pt)
-    onSelectSpot(zoneId, meshId, pt)
+    const hit = resolveHitToSpot(meshId, pt)
+    if (!hit) return
+    onSelectSpot(hit.zoneId, meshId, pt)
   }
 
   const showHipToKneeArc =
@@ -501,48 +477,100 @@ function AnatomicalMaleRig({
       selectedInjury.zoneId === 'shin') &&
     selectedInjury.xrayTargets.weakLinkMeshes.some((m) => m.includes('gluteus'))
 
+  const showBody = viewerMode === 'body'
+  const showMuscles = viewerMode === 'muscle'
+  const showBones = viewerMode === 'bones' || viewerMode === 'muscle'
+  const hasSelectedMuscle = Boolean(selectedZoneId && selectedMeshId)
+
   return (
-    <group ref={runnerGroupRef}>
-      {/* Muscular System with Localized Cursor X-Ray Lens */}
-      <group onPointerOut={handlePointerOut}>
-        {muscleMeshes.map(({ id, geometry }) => {
-          const mat = weakLinkSet.has(id)
-            ? materials.muscleWeak
-            : primarySet.has(id) && selectedZoneId
-              ? materials.musclePain
-              : materials.muscleNormal
-
-          return (
+    <group ref={runnerGroupRef} onPointerOut={handlePointerOut}>
+      {/* Layer 1: Realistic Standing Male Body with Athletic Compression Shorts */}
+      {showBody && (
+        <group>
+          {bodyMeshes.map(({ id, geometry }) => (
             <mesh
               key={id}
               name={id}
               geometry={geometry}
-              material={mat}
+              material={materials.bodyHuman}
               onPointerMove={(e) => handlePointerMove(e, id)}
               onClick={(e) => handleClick(e, id)}
             />
-          )
-        })}
-      </group>
+          ))}
+        </group>
+      )}
 
-      {/* Skeletal System (Revealed inside X-Ray Lens or Full X-Ray / Bones modes) */}
-      <group scale={SKELETON_SCALE} position={SKELETON_OFFSET}>
-        {boneMeshes.map(({ id, geometry }) => {
-          const mat = boneHighlightSet.has(id)
-            ? materials.boneHighlight
-            : materials.boneNormal
-          return (
-            <mesh
-              key={id}
-              name={id}
-              geometry={geometry}
-              material={mat}
-              onPointerMove={(e) => handlePointerMove(e, id)}
-              onClick={(e) => handleClick(e, id)}
-            />
-          )
-        })}
-      </group>
+      {/* Layer 2: Muscular & Tendon System (Clicked muscle distinctly highlighted from all others) */}
+      {showMuscles && (
+        <group>
+          {muscleMeshes.map(({ id, geometry }, idx) => {
+            if (isHeadOrHandMuscle(id)) return null
+
+            const isLower = LOWER_LIMB_MUSCLES.has(id)
+            const isWeak = weakLinkSet.has(id)
+            const isClickedMuscle = Boolean(selectedZoneId) && id === selectedMeshId
+
+            let mat: THREE.Material
+            if (isClickedMuscle) {
+              mat = materials.muscleClicked
+            } else if (isWeak) {
+              mat = materials.muscleWeak
+            } else if (!isLower) {
+              mat = materials.muscleUpperMuted
+            } else if (TENDON_FASCIA_MESHES.has(id)) {
+              mat = materials.tendonPale
+            } else if (hasSelectedMuscle) {
+              mat = idx % 2 === 0 ? materials.muscleSubduedA : materials.muscleSubduedB
+            } else {
+              mat = idx % 2 === 0 ? materials.muscleRedPrimary : materials.muscleRedDeep
+            }
+
+            return (
+              <mesh
+                key={id}
+                name={id}
+                geometry={geometry}
+                material={mat}
+                onPointerMove={isLower ? (e) => handlePointerMove(e, id) : undefined}
+                onClick={isLower ? (e) => handleClick(e, id) : undefined}
+              />
+            )
+          })}
+        </group>
+      )}
+
+      {/* Layer 3: Skeletal System (Unified Coordinate Space) */}
+      {showBones && (
+        <group>
+          {boneMeshes.map(({ id, geometry }) => {
+            if (viewerMode === 'muscle' && !isLowerLimbBone(id)) return null
+
+            const isHighlighted =
+              Boolean(selectedZoneId) &&
+              (id === selectedMeshId || (viewerMode === 'bones' && boneHighlightSet.has(id)))
+            const isHeadHand = isHeadOrHandBone(id)
+
+            const mat = isHighlighted
+              ? materials.boneHighlight
+              : isHeadHand
+                ? materials.boneHeadHandMuted
+                : materials.boneIvory
+
+            return (
+              <mesh
+                key={id}
+                name={id}
+                geometry={geometry}
+                material={mat}
+                onPointerMove={
+                  viewerMode === 'bones' ? (e) => handlePointerMove(e, id) : undefined
+                }
+                onClick={viewerMode === 'bones' ? (e) => handleClick(e, id) : undefined}
+              />
+            )
+          })}
+        </group>
+      )}
 
       {/* Weak-Link Kinetic Chain Vector */}
       {showHipToKneeArc && activeZone && (
@@ -551,6 +579,16 @@ function AnatomicalMaleRig({
     </group>
   )
 }
+
+const MODE_OPTIONS: {
+  id: ViewerMode
+  label: string
+  icon: React.ComponentType<{ className?: string }>
+}[] = [
+  { id: 'body', label: 'Body', icon: User },
+  { id: 'muscle', label: 'Muscle', icon: Activity },
+  { id: 'bones', label: 'Skeleton', icon: Bone },
+]
 
 export default function AnatomyViewer3D({
   selectedZoneId,
@@ -566,50 +604,17 @@ export default function AnatomyViewer3D({
   const containerRef = useRef<HTMLDivElement>(null)
   const controlsRef = useRef<OrbitControlsImpl | null>(null)
   const runnerGroupRef = useRef<THREE.Group | null>(null)
+  const isCompactViewport = useIsCompactViewport()
 
   const [hoveredSpot, setHoveredSpot] = useState<{
     zoneId: AnatomicalZoneId
+    hoverLabel: string
     meshId: string
-    point: [number, number, number]
   } | null>(null)
-  const [lockedPoint, setLockedPoint] = useState<[number, number, number] | null>(null)
   const [preset, setPreset] = useState<CameraPreset | null>(null)
   const [presetTrigger, setPresetTrigger] = useState(0)
   const [isVisible, setIsVisible] = useState(true)
 
-  // Stable shared uniforms object updated imperatively at 60fps
-  const sharedUniforms = useMemo<SharedLensUniforms>(
-    () => ({
-      uHoverPoint: { value: new THREE.Vector3() },
-      uHoverActive: { value: 0 },
-      uLockedPoint: { value: new THREE.Vector3() },
-      uLockedActive: { value: 0 },
-      uLensRadius: { value: 0.72 },
-      uFullXray: { value: 0 },
-      uBonesOnly: { value: 0 },
-      uScanY: { value: 3.5 },
-      uScanActive: { value: 1 },
-    }),
-    []
-  )
-
-  useEffect(() => {
-    sharedUniforms.uFullXray.value = viewerMode === 'xray' ? 1 : 0
-    sharedUniforms.uBonesOnly.value = viewerMode === 'bones' ? 1 : 0
-  }, [viewerMode, sharedUniforms])
-
-  useEffect(() => {
-    if (selectedZoneId) {
-      const pt = lockedPoint ?? ANATOMICAL_ZONES[selectedZoneId].hotspot
-      sharedUniforms.uLockedPoint.value.set(...pt)
-      sharedUniforms.uLockedActive.value = 1
-    } else {
-      sharedUniforms.uLockedActive.value = 0
-      setLockedPoint(null)
-    }
-  }, [selectedZoneId, lockedPoint, sharedUniforms])
-
-  // Pause WebGL render loop when offscreen
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
@@ -630,183 +635,178 @@ export default function AnatomyViewer3D({
     }
   }, [])
 
-  const handleSelectSpotInternal = (
-    zoneId: AnatomicalZoneId,
-    meshId: string,
-    point: [number, number, number]
-  ) => {
-    setLockedPoint(point)
-    onSelectSpot(zoneId, meshId, point)
-  }
-
   const triggerPreset = (p: CameraPreset) => {
     setPreset(p)
     setPresetTrigger((n) => n + 1)
   }
 
   return (
-    <div ref={containerRef} className="relative h-full w-full select-none overflow-hidden bg-black">
-      {/* Subtle Apple-style Radial Ambient Glow behind the figure */}
+    <div
+      ref={containerRef}
+      className="relative h-full w-full select-none overflow-hidden bg-[var(--bg-canvas)]"
+    >
+      {/* Subtle White Daylight Studio Floor Vignette */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_65%_at_50%_46%,rgba(41,151,255,0.11)_0%,rgba(0,0,0,0)_72%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_65%_at_55%_48%,rgba(226,232,240,0.42)_0%,rgba(255,255,255,0)_74%)]"
       />
 
-      {/* Minimal Top-Center Hover Readout (Apple Clear Liquid Glass — appears ONLY on hover) */}
+      {/* Minimal Top-Center Hover Readout (appears ONLY on lower-limb hover) */}
       <div
-        className={`pointer-events-none absolute inset-x-0 top-3.5 z-20 flex justify-center px-4 transition-[padding] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${
-          hasDrawerOpen ? 'sm:pr-[520px]' : ''
+        className={`pointer-events-none absolute inset-x-0 top-3.5 z-20 flex justify-center px-4 transition-[padding] duration-300 ease-[var(--ease-out)] ${
+          hasDrawerOpen ? 'sm:pr-[476px]' : ''
         }`}
       >
         {hoveredSpot && (
-          <div className="glass-chrome-clear flex items-center gap-2.5 rounded-full px-4 py-1.5 text-xs shadow-xl">
-            <span className="h-2 w-2 rounded-full bg-[#5ac8fa]" />
-            <span className="font-semibold text-white">
-              {ANATOMICAL_ZONES[hoveredSpot.zoneId].shortLabel}
+          <div className="chrome-dock flex items-center gap-2 rounded-full px-4 py-1.5 text-sm">
+            <span className="h-2 w-2 rounded-full bg-[var(--color-action)]" />
+            <span className="font-semibold text-[var(--text-primary)]">
+              {hoveredSpot.hoverLabel}
             </span>
-            <span className="text-white/30">·</span>
-            <span className="font-mono text-[#5ac8fa]">
-              {formatAnatomyLabel(hoveredSpot.meshId)}
-            </span>
-            <span className="hidden sm:inline text-white/70">· Click to diagnose</span>
+            {hoveredSpot.meshId !== 'body-surface' && (
+              <>
+                <span className="text-[var(--text-muted)]">·</span>
+                <span className="text-[var(--text-secondary)]">
+                  {formatAnatomyLabel(hoveredSpot.meshId)}
+                </span>
+              </>
+            )}
+            <span className="hidden sm:inline text-[var(--text-muted)]">· Click to isolate</span>
           </div>
         )}
       </div>
 
-      {/* Three.js Canvas */}
+      {/* Three.js Canvas on White Studio Ground */}
       <Canvas
         dpr={[1, 2]}
         frameloop={isVisible ? 'always' : 'demand'}
-        camera={{ position: [-0.45, 0.25, 11.6], fov: 36, near: 0.1, far: 60 }}
-        gl={{ antialias: true, alpha: true }}
+        camera={{ position: DESKTOP_FULL_POS, fov: 36, near: 0.1, far: 60 }}
+        gl={{
+          antialias: true,
+          alpha: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.02,
+        }}
         className="h-full w-full"
       >
-        {/* Minimal Floor Reflection Ring */}
-        <group position={[0, -3.35, 0]}>
+        {/* Daylight 3-Point Anatomical Studio Lighting */}
+        <hemisphereLight args={['#ffffff', '#cbd5e1', 1.05]} />
+        <directionalLight position={[4.5, 6.5, 6.0]} intensity={1.55} color="#fffaf4" />
+        <directionalLight position={[-5.5, 2.5, -4.5]} intensity={0.9} color="#dbeafe" />
+        <directionalLight position={[0.0, -2.0, 5.5]} intensity={0.5} color="#f8fafc" />
+
+        {/* Subtle Neutral Ground Ring beneath feet */}
+        <group position={[0, -3.36, 0]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[0.98, 1.02, 72]} />
-            <meshBasicMaterial color="#5ac8fa" transparent opacity={0.32} />
+            <ringGeometry args={[0.92, 0.96, 72]} />
+            <meshBasicMaterial color="#94a3b8" transparent opacity={0.42} />
           </mesh>
         </group>
 
-        <Suspense
-          fallback={
-            <Html center>
-              <div className="spatial-pill rounded-full px-5 py-2.5 text-xs font-medium text-white/90">
-                Preparing 3D Runner Anatomy…
-              </div>
-            </Html>
-          }
-        >
+        <Suspense fallback={null}>
           <AnatomicalMaleRig
             selectedZoneId={selectedZoneId}
             selectedInjury={selectedInjury}
             selectedMeshId={selectedMeshId}
+            viewerMode={viewerMode}
             highlightWeakLinks={highlightWeakLinks}
-            sharedUniforms={sharedUniforms}
             runnerGroupRef={runnerGroupRef}
             onHoverSpot={setHoveredSpot}
-            onSelectSpot={handleSelectSpotInternal}
+            onSelectSpot={onSelectSpot}
           />
         </Suspense>
 
-        <CameraAndIntroRig
+        <CameraRig
           selectedZoneId={selectedZoneId}
-          lockedPoint={lockedPoint}
+          selectedInjury={selectedInjury}
+          highlightWeakLinks={highlightWeakLinks}
           preset={preset}
           presetTrigger={presetTrigger}
           hasDrawerOpen={hasDrawerOpen}
+          isCompactViewport={isCompactViewport}
           controlsRef={controlsRef}
-          sharedUniforms={sharedUniforms}
           runnerGroupRef={runnerGroupRef}
         />
 
         <OrbitControls
           ref={controlsRef}
           enableDamping
-          dampingFactor={0.075}
-          minDistance={1.8}
-          maxDistance={15}
-          target={[-0.45, 0.15, 0]}
+          dampingFactor={0.08}
+          minDistance={2.4}
+          maxDistance={17}
+          target={DESKTOP_FULL_TARGET}
         />
       </Canvas>
 
-      {/* Bottom Floating Apple Liquid Glass Dock (Monochrome Controls) */}
+      {/* Stage Dock: Bottom single-row on Desktop & initial Mobile; Top single-row on Mobile when half-sheet is open */}
       <div
-        className={`pointer-events-none absolute inset-x-0 bottom-5 z-20 flex flex-col items-center gap-2.5 px-4 transition-[padding] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${
-          hasDrawerOpen ? 'sm:pr-[520px]' : ''
+        className={`pointer-events-none absolute inset-x-0 z-20 flex flex-col items-center gap-1.5 px-2.5 sm:px-4 transition-[padding,top,bottom] duration-300 ease-[var(--ease-out)] ${
+          hasDrawerOpen
+            ? 'top-2.5 sm:top-auto sm:bottom-5 sm:pr-[476px]'
+            : 'bottom-2.5 sm:bottom-4'
         }`}
       >
-        <div className="pointer-events-auto glass-chrome-clear flex flex-wrap items-center justify-center gap-1 rounded-full p-1">
-          <button
-            type="button"
-            onClick={() => onChangeMode('lens')}
-            className={`pressable flex min-h-[28px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium cursor-pointer ${
-              viewerMode === 'lens'
-                ? 'bg-white text-black'
-                : 'text-white/80 hover:text-white hover:bg-white/10'
-            }`}
-          >
-            <Eye className="h-3.5 w-3.5" />
-            Cursor X-Ray
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeMode('xray')}
-            className={`pressable flex min-h-[28px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium cursor-pointer ${
-              viewerMode === 'xray'
-                ? 'bg-white text-black'
-                : 'text-white/80 hover:text-white hover:bg-white/10'
-            }`}
-          >
-            <Scan className="h-3.5 w-3.5" />
-            Full X-Ray
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeMode('bones')}
-            className={`pressable flex min-h-[28px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium cursor-pointer ${
-              viewerMode === 'bones'
-                ? 'bg-white text-black'
-                : 'text-white/80 hover:text-white hover:bg-white/10'
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            Skeleton
-          </button>
+        <div className="pointer-events-auto chrome-dock flex max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-full p-1">
+          {MODE_OPTIONS.map(({ id, label, icon: Icon }) => {
+            const active = viewerMode === id
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onChangeMode(id)}
+                className={`pressable type-control flex min-h-[32px] shrink-0 whitespace-nowrap items-center gap-1 rounded-full px-3 py-1 sm:px-3.5 cursor-pointer ${
+                  active
+                    ? 'bg-[var(--color-action)] text-white'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Icon className="hidden sm:inline h-3.5 w-3.5 shrink-0" />
+                <span>{label}</span>
+              </button>
+            )
+          })}
 
-          <span aria-hidden="true" className="mx-1 h-4 w-px bg-white/20" />
+          <span
+            aria-hidden="true"
+            className="mx-0.5 hidden sm:inline-block h-4 w-px shrink-0 bg-[var(--border-subtle)]"
+          />
 
-          {(['front', 'back', 'left', 'right'] as CameraPreset[]).map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => triggerPreset(p)}
-              className="pressable min-h-[28px] rounded-full px-2.5 py-1.5 text-xs font-medium capitalize text-white/75 hover:bg-white/10 hover:text-white cursor-pointer"
-            >
-              {p}
-            </button>
-          ))}
+          <div className="hidden sm:flex shrink-0 items-center gap-0.5">
+            {(['front', 'back', 'left', 'right'] as CameraPreset[]).map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => triggerPreset(p)}
+                className="pressable type-control min-h-[32px] whitespace-nowrap rounded-full px-2.5 py-1 capitalize text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                {p}
+              </button>
+            ))}
+          </div>
 
           {selectedZoneId && (
             <button
               type="button"
               onClick={() => {
-                setLockedPoint(null)
                 onResetView()
                 triggerPreset('front')
               }}
-              className="pressable flex min-h-[28px] items-center gap-1 rounded-full bg-white/12 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20 cursor-pointer"
+              className="pressable type-control flex min-h-[32px] shrink-0 whitespace-nowrap items-center gap-1 rounded-full bg-[var(--surface-2)] px-2.5 py-1 sm:px-3 text-[var(--text-primary)] hover:bg-[var(--border-subtle)] cursor-pointer"
             >
-              <RotateCcw className="h-3 w-3" />
-              Reset
+              <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+              <span>Reset</span>
             </button>
           )}
         </div>
 
         {!selectedZoneId && (
-          <p className="text-center text-xs text-white/65">
-            Drag to rotate · Move cursor over any limb for live X-ray · Click any spot to diagnose
+          <p className="text-center text-sm text-[var(--text-muted)]">
+            <span className="hidden sm:inline">
+              Drag to rotate · Switch Body, Muscle, or Skeleton · Click any muscle or limb to identify it
+            </span>
+            <span className="sm:hidden">
+              Drag to rotate · Tap any leg zone to inspect
+            </span>
           </p>
         )}
       </div>
@@ -814,5 +814,6 @@ export default function AnatomyViewer3D({
   )
 }
 
+useGLTF.preload('/models/body.glb')
 useGLTF.preload('/models/muscles.glb')
 useGLTF.preload('/models/skeleton.glb')

@@ -100,8 +100,10 @@ export interface AnatomicalZone {
   name: string
   shortLabel: string
   bodyRegionSummary: string
-  /** Normalized body position in muscles.glb coordinates (populated from manifest bounds) */
+  /** Normalized body position in unified coordinate space */
   hotspot: [number, number, number]
+  /** Camera orbit target framing the full relevant kinetic chain (e.g. hip + knee) */
+  cameraTarget: [number, number, number]
   /** Preferred camera direction vector when zooming into this zone */
   cameraDirection: [number, number, number]
   cameraDistance: number

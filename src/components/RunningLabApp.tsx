@@ -18,7 +18,7 @@ import type { AnatomicalZoneId } from '@/types/clinical'
 const AnatomyViewer3D = dynamic(() => import('@/components/AnatomyViewer3D'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-full w-full items-center justify-center bg-black text-xs text-white/70">
+    <div className="flex h-full w-full items-center justify-center bg-[var(--bg-canvas)] text-sm text-[var(--text-muted)]">
       Preparing 3D Runner Stage…
     </div>
   ),
@@ -27,11 +27,53 @@ const AnatomyViewer3D = dynamic(() => import('@/components/AnatomyViewer3D'), {
 const ROUTINE_STORAGE_KEY = 'stride-xray-personal-routine-v1'
 type AppSection = 'explorer' | 'routine' | 'science'
 
-const TOP_TABS: { id: AppSection; label: string }[] = [
-  { id: 'explorer', label: '3D Explorer' },
-  { id: 'routine', label: 'My Routine' },
-  { id: 'science', label: 'Research' },
+const TOP_TABS: { id: AppSection; label: string; mobileLabel: string }[] = [
+  { id: 'explorer', label: '3D Explorer', mobileLabel: '3D Lab' },
+  { id: 'routine', label: 'My Routine', mobileLabel: 'Routine' },
+  { id: 'science', label: 'Research', mobileLabel: 'Research' },
 ]
+
+/** Plain-English clinical findings keyed by citation identifier, leading each Research entry */
+const CITATION_FINDINGS: Record<string, string> = {
+  '49(9):CPG1–CPG95':
+    'Combined hip-and-knee strengthening plus cadence retraining lowers patellofemoral joint stress more effectively than knee isolation alone.',
+  '33(11):671–676':
+    'Runners with patellofemoral pain showed 20%–36% weaker hip abductors and external rotators compared with pain-free controls.',
+  'PMID: 20581720':
+    'Increasing running step rate by +5% to +10% significantly cuts knee energy absorption, braking impulse, and hip adduction load.',
+  '49(19):1277–1283':
+    'Heavy isometric holds (5 × 45 s) produce immediate patellar tendon analgesia and reduce cortical muscle inhibition.',
+  '45(11):887–898':
+    'Progressive Heavy Slow Resistance (HSR) rebuilds patellar tendon load tolerance better than passive rest or stretching.',
+  '10(3):169–175':
+    'A 6-week gluteus medius strengthening program corrected hip abductor weakness and resolved iliotibial band compression symptoms.',
+  '51(7):322–330':
+    'Suspected tibial or metatarsal bone stress injuries demand a strict 0/10 focal pain rule and at least 48 hours between impact sessions.',
+  '17(20):7457':
+    'Diffuse posteromedial shin pain (> 5 cm) is driven by soleus and tibialis posterior fatigue combined with rapid volume spikes.',
+  '48(5):A1–A38':
+    'Progressive mechanical tendon loading (eccentric or Heavy Slow Resistance) carries the strongest clinical guideline recommendation for Achilles tendinopathy.',
+  '43(7):1704–1711':
+    'Heavy Slow Resistance (3×/week) matched twice-daily eccentric heel drops for pain and function at 12 and 52 weeks with higher patient satisfaction.',
+  '35(6):897–906':
+    'Continued running up to ≤ 5/10 pain is safe during Achilles rehabilitation provided morning stiffness settles within 24 hours.',
+  '51(16):1189–1194':
+    'Prior calf injury, advancing age, and insufficient soleus endurance are the primary predictors of calf strain recurrence.',
+  '30(1):174–184':
+    'Soleus strains present more subacutely during steady-state distance running and require bent-knee heavy loading before high-speed return.',
+  '25(3):e292–e300':
+    'High-load heel raises with a rolled towel under the toes (3-2-3 tempo every 2nd day) outperformed plantar stretching alone at 3 months.',
+  '53(12):CPG1–CPG39':
+    'Plantar fascia-specific stretching paired with progressive windlass strengthening and short-term arch support forms first-line heel pain care.',
+  '27(1):2–8':
+    'Structured progressive resistance targeting tibialis posterior and calf endurance restored single-leg heel-raise capacity in early PTTD.',
+  'PMID: 29720374':
+    'Load-management education plus progressive gluteal exercise outperformed corticosteroid injection and wait-and-see at 8 and 52 weeks (LEAP Trial).',
+  '46(6):483–493':
+    'Limiting deep hip-flexion tendon compression early and staging from isometrics to heavy eccentric work restores sit-bone tendon capacity.',
+  '47(15):953–959':
+    'Eccentric hamstring loading at lengthened positions (Askling L-Protocol) shortened return-to-sport recovery compared with conventional exercises.',
+}
 
 function todayIso(): string {
   const d = new Date()
@@ -46,7 +88,7 @@ export default function RunningLabApp() {
   const [selectedZoneId, setSelectedZoneId] = useState<AnatomicalZoneId | null>(null)
   const [selectedInjuryId, setSelectedInjuryId] = useState<string | null>(null)
   const [selectedMeshId, setSelectedMeshId] = useState<string | null>(null)
-  const [viewerMode, setViewerMode] = useState<ViewerMode>('lens')
+  const [viewerMode, setViewerMode] = useState<ViewerMode>('body')
   const [activeTab, setActiveTab] = useState<PanelTab>('symptoms')
   const [checkedSymptoms, setCheckedSymptoms] = useState<Record<string, boolean>>({})
   const [highlightWeakLinks, setHighlightWeakLinks] = useState<boolean>(false)
@@ -88,7 +130,7 @@ export default function RunningLabApp() {
   ) => {
     const zone = ANATOMICAL_ZONES[zoneId]
     setSelectedZoneId(zoneId)
-    setSelectedMeshId(meshId || zone.xrayMuscles[0] || null)
+    setSelectedMeshId(meshId && meshId !== 'body-surface' ? meshId : zone.xrayMuscles[0] || null)
 
     let chosenInjuryId = zone.injuryIds[0] ?? null
     if (zoneId === 'calf-achilles' && meshId === 'soleus') {
@@ -105,6 +147,7 @@ export default function RunningLabApp() {
     setSelectedInjuryId(chosenInjuryId)
     setActiveTab('symptoms')
     setHighlightWeakLinks(false)
+    setViewerMode((prev) => (prev === 'body' ? 'muscle' : prev))
     setLiveAnnouncement(`Identified ${zone.name}.`)
   }
 
@@ -119,6 +162,7 @@ export default function RunningLabApp() {
     if (inj) {
       setSelectedZoneId(inj.zoneId)
       setSelectedMeshId(inj.xrayTargets.primaryMuscles[0] ?? null)
+      setViewerMode((prev) => (prev === 'body' ? 'muscle' : prev))
       setLiveAnnouncement(`Viewing ${inj.name}.`)
     }
   }
@@ -138,6 +182,7 @@ export default function RunningLabApp() {
     setSelectedMeshId(null)
     setHighlightWeakLinks(false)
     setActiveTab('symptoms')
+    setViewerMode('body')
     setLiveAnnouncement('Returned to full standing runner view.')
   }
 
@@ -166,7 +211,7 @@ export default function RunningLabApp() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex min-h-screen flex-col bg-black text-[#f5f5f7]">
+      <div className="flex min-h-[100dvh] flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         <a href="#main-content" className="visually-hidden">
           Skip to main content
         </a>
@@ -175,24 +220,26 @@ export default function RunningLabApp() {
           {liveAnnouncement}
         </div>
 
-        {/* Apple Liquid Glass Functional Navigation Bar (Monochrome Chrome) */}
-        <header className="glass-chrome-regular sticky top-0 z-40 border-x-0 border-t-0">
-          <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-5 py-2">
+        {/* Top Navigation Bar (Single non-wrapping row across desktop & phone) */}
+        <header className="chrome-bar sticky top-0 z-40">
+          <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-5">
             <button
               type="button"
               onClick={() => {
                 setActiveSection('explorer')
                 handleResetView()
               }}
-              className="pressable flex min-h-[28px] items-center gap-2 text-left cursor-pointer"
+              className="pressable flex min-h-[34px] shrink-0 items-center gap-2 text-left cursor-pointer"
             >
-              <span className="h-2.5 w-2.5 rounded-full bg-[#0a84ff]" />
-              <span className="text-sm font-semibold tracking-tight text-white">STRIDE</span>
+              <span className="h-2.5 w-2.5 rounded-full bg-[var(--color-action)]" />
+              <span className="font-[family-name:var(--font-display)] text-base font-bold tracking-tight text-[var(--text-primary)]">
+                STRIDE
+              </span>
             </button>
 
             <nav
               aria-label="Primary"
-              className="relative flex items-center gap-1 rounded-full bg-white/[0.06] p-1 border border-white/8"
+              className="relative flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--surface-2)] p-1 border border-[var(--border-subtle)]"
             >
               {TOP_TABS.map((tab) => {
                 const active = activeSection === tab.id
@@ -201,41 +248,44 @@ export default function RunningLabApp() {
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveSection(tab.id)}
-                    className={`pressable relative z-10 min-h-[28px] rounded-full px-3.5 py-1 text-xs font-medium cursor-pointer ${
-                      active ? 'text-black' : 'text-white/75 hover:text-white'
+                    className={`pressable type-control relative z-10 min-h-[30px] whitespace-nowrap rounded-full px-3 py-1 sm:px-4 cursor-pointer ${
+                      active
+                        ? 'text-white'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {active && (
                       <motion.span
                         layoutId="top-nav-pill"
-                        transition={{ type: 'spring', bounce: 0.12, duration: 0.3 }}
-                        className="absolute inset-0 -z-10 rounded-full bg-white"
+                        transition={{ type: 'spring', bounce: 0.12, duration: 0.28 }}
+                        className="absolute inset-0 -z-10 rounded-full bg-[var(--color-action)]"
                       />
                     )}
-                    {tab.label}
+                    <span className="hidden sm:inline">{tab.label}</span>
+                    <span className="sm:hidden">{tab.mobileLabel}</span>
                   </button>
                 )
               })}
             </nav>
 
-            <div className="hidden sm:flex items-center gap-3 text-xs">
+            <div className="hidden sm:flex shrink-0 items-center gap-3">
               {routine ? (
                 <button
                   type="button"
                   onClick={() => setActiveSection('routine')}
-                  className="pressable inline-flex min-h-[28px] items-center gap-1.5 rounded-full bg-[#30d158]/15 px-3 py-1 font-medium text-[#30d158] hover:bg-[#30d158]/25 cursor-pointer"
+                  className="pressable type-control inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-[var(--color-action-soft)] border border-[var(--color-action-border)] px-3.5 py-1 text-[var(--color-action-text)] hover:opacity-90 cursor-pointer whitespace-nowrap"
                 >
-                  <CalendarCheck2 className="h-3.5 w-3.5" />
-                  Active Routine
+                  <CalendarCheck2 className="h-4 w-4" />
+                  <span>Active Routine</span>
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => setDialogState({ open: true, mode: 'redflags' })}
-                  className="pressable inline-flex min-h-[28px] items-center gap-1.5 text-white/75 hover:text-[#ff453a] cursor-pointer"
+                  className="pressable type-control inline-flex min-h-[34px] items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--color-injured-text)] cursor-pointer whitespace-nowrap"
                 >
-                  <ShieldAlert className="h-3.5 w-3.5" />
-                  Safety Rules
+                  <ShieldAlert className="h-4 w-4" />
+                  <span>Safety Rules</span>
                 </button>
               )}
             </div>
@@ -245,7 +295,7 @@ export default function RunningLabApp() {
         {/* MAIN STAGE */}
         <main id="main-content" tabIndex={-1} className="relative flex-1">
           {activeSection === 'explorer' && (
-            <div className="relative h-[calc(100vh-50px)] min-h-[580px] w-full overflow-hidden">
+            <div className="relative h-[calc(100dvh-54px)] min-h-[560px] w-full overflow-hidden">
               <AnatomyViewer3D
                 selectedZoneId={selectedZoneId}
                 selectedInjury={selectedInjury}
@@ -258,47 +308,30 @@ export default function RunningLabApp() {
                 onResetView={handleResetView}
               />
 
-              {/* Choreographed Intro Overlay (Lead -> Support -> Pill Group) */}
+              {/* Desktop Intro & Pain Zone Selector (Left column, unobstructed 3D figure on right) */}
               <AnimatePresence>
                 {!selectedZoneId && (
                   <motion.div
-                    key="editorial-intro"
+                    key="desktop-intro"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    exit={{ opacity: 0, transition: { duration: 0.18, ease: 'easeOut' } }}
-                    className="pointer-events-none absolute inset-y-0 left-0 z-20 flex max-w-md flex-col justify-center px-6 sm:px-10"
+                    exit={{ opacity: 0, transition: { duration: 0.16, ease: 'easeOut' } }}
+                    className="pointer-events-none hidden sm:flex absolute inset-y-0 left-0 z-20 max-w-sm flex-col justify-center px-6 lg:px-9"
                   >
-                    <motion.div
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.52, ease: [0.23, 1, 0.32, 1] }}
-                    >
-                      <span className="label-micro inline-block font-medium text-[#5ac8fa]">
-                        Runner Biomechanics &amp; Rehab Lab
-                      </span>
-                      <h1 className="apple-headline mt-2 text-white">
-                        Point to the pain. See beneath.
-                      </h1>
-                    </motion.div>
+                    <h1 className="type-display text-[var(--text-primary)]">
+                      Point to the pain. See beneath.
+                    </h1>
 
-                    <motion.p
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.45, delay: 0.07, ease: [0.23, 1, 0.32, 1] }}
-                      className="apple-prose mt-3.5 text-sm leading-relaxed text-white/72"
-                    >
-                      Move your cursor over the runner for live X-ray muscle vision. Zoom in and
-                      click any painful spot to uncover why it happened, weak stabilizers, and your
-                      daily exercise schedule.
-                    </motion.p>
+                    <p className="type-body mt-3.5 text-[var(--text-secondary)]">
+                      Inspect the standing runner in{' '}
+                      <strong className="font-semibold text-[var(--text-primary)]">Body</strong>,{' '}
+                      <strong className="font-semibold text-[var(--text-primary)]">Muscle</strong>, or{' '}
+                      <strong className="font-semibold text-[var(--text-primary)]">Skeleton</strong> view. Click any
+                      lower-limb spot to isolate the muscle underneath, weak stabilizers, and your daily rehab schedule.
+                    </p>
 
-                    <motion.div
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.42, delay: 0.12, ease: [0.23, 1, 0.32, 1] }}
-                      className="pointer-events-auto mt-6 space-y-2"
-                    >
-                      <span className="label-micro block font-medium text-white/60">
+                    <div className="pointer-events-auto mt-6 space-y-2.5">
+                      <span className="block text-sm font-medium text-[var(--text-muted)]">
                         Common pain areas
                       </span>
                       <div className="flex flex-wrap gap-2">
@@ -307,19 +340,45 @@ export default function RunningLabApp() {
                             key={z.id}
                             type="button"
                             onClick={() => handleSelectZoneShortcut(z.id)}
-                            className="pressable pressable-lift glass-chrome-clear min-h-[30px] rounded-full px-3.5 py-1.5 text-xs font-medium text-white/90 hover:bg-white/15 hover:text-white cursor-pointer"
+                            className="pressable pressable-lift chrome-dock type-control min-h-[34px] rounded-full px-3.5 py-1.5 text-[var(--text-primary)] hover:border-[var(--border-strong)] cursor-pointer"
                           >
                             {z.shortLabel}
                           </button>
                         ))}
                       </div>
-                    </motion.div>
+                    </div>
                   </motion.div>
                 )}
               </AnimatePresence>
 
-              {/* Interruptible Right-Side Liquid Glass Inspector Sheet */}
-              <div className="pointer-events-none absolute inset-y-4 right-4 left-4 sm:left-auto z-30 flex w-auto sm:w-[460px] lg:w-[500px] items-stretch">
+              {/* Phone Intro Header & Bottom Chip Rail (keeps center 3D body completely clear) */}
+              {!selectedZoneId && (
+                <>
+                  <div className="pointer-events-none sm:hidden absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-[var(--bg-canvas)]/90 via-[var(--bg-canvas)]/55 to-transparent px-4 pt-3 pb-6">
+                    <h1 className="type-heading text-[var(--text-primary)]">
+                      Tap a pain zone. See beneath.
+                    </h1>
+                  </div>
+
+                  <div className="sm:hidden absolute inset-x-0 bottom-[82px] z-20 px-3">
+                    <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-1">
+                      {ZONE_LIST.map((z) => (
+                        <button
+                          key={z.id}
+                          type="button"
+                          onClick={() => handleSelectZoneShortcut(z.id)}
+                          className="pressable chrome-dock type-control min-h-[34px] shrink-0 rounded-full px-3.5 py-1 text-[var(--text-primary)] cursor-pointer"
+                        >
+                          {z.shortLabel}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Diagnostic Inspector: Right Sidebar on Desktop, Lower Half-Sheet on Phone (keeps 3D scene visible!) */}
+              <div className="pointer-events-none absolute inset-x-2 bottom-2 top-auto h-[46dvh] sm:inset-y-4 sm:right-4 sm:left-auto sm:h-auto sm:w-[440px] lg:w-[460px] z-30 flex items-stretch">
                 <AnimatePresence mode="popLayout">
                   {selectedZoneId && selectedInjury && (
                     <div className="pointer-events-auto w-full h-full">
@@ -348,7 +407,7 @@ export default function RunningLabApp() {
           )}
 
           {activeSection === 'routine' && (
-            <div className="px-5 py-10 sm:px-8">
+            <div className="px-4 py-8 sm:px-8 sm:py-10">
               <RoutineTrackerView
                 routine={routine}
                 onSelectRoutineInjury={(id) =>
@@ -369,92 +428,136 @@ export default function RunningLabApp() {
           {activeSection === 'science' && (
             <section
               aria-labelledby="science-heading"
-              className="mx-auto max-w-5xl px-5 py-10 sm:px-8 space-y-8"
+              className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-10 space-y-8"
             >
-              <div>
-                <span className="label-micro font-medium text-[#5ac8fa]">
-                  Specialist-Published Evidence
-                </span>
-                <h1 id="science-heading" className="apple-section-title mt-1 text-white">
-                  Why Running Injuries Happen
+              <div className="space-y-2">
+                <h1 id="science-heading" className="type-page-title text-[var(--text-primary)]">
+                  Clinical Evidence &amp; Why Injuries Happen
                 </h1>
-                <p className="apple-prose mt-3 text-sm leading-relaxed text-white/72">
-                  Every diagnostic clue, muscle-weakness link, and day-by-day exercise schedule in
-                  STRIDE is synthesized from peer-reviewed Clinical Practice Guidelines and
-                  randomized clinical trials.
+                <p className="type-body text-[var(--text-secondary)]">
+                  Every symptom differential, muscle-weakness link, and rehab timeline in STRIDE
+                  comes from peer-reviewed sports medicine clinical practice guidelines and
+                  randomized trials.
                 </p>
               </div>
 
-              {/* Content Layer Opaque Cards (No Glass) */}
+              {/* Three Foundational Principles */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <article className="surface-card rounded-3xl p-6 space-y-2">
-                  <div className="font-mono text-xs text-[#5ac8fa]">Bertelsen et al. (2017)</div>
-                  <h2 className="text-base font-semibold text-white">Load vs. Tissue Capacity</h2>
-                  <p className="text-xs leading-relaxed text-white/75">
-                    Injuries happen when cumulative stride load surpasses tissue tolerance—often
-                    because intra-run muscle fatigue drops capacity mid-session.
+                <article className="surface-card p-5 space-y-2">
+                  <h2 className="type-heading text-[var(--text-primary)]">
+                    Load vs. Tissue Capacity
+                  </h2>
+                  <p className="type-body-sm text-[var(--text-secondary)]">
+                    Injuries occur when cumulative stride load surpasses tissue tolerance—often
+                    because mid-run muscle fatigue drops shock-absorbing capacity in real time.
+                  </p>
+                  <p className="text-sm text-[var(--text-muted)]">
+                    Bertelsen et al. (<span className="font-mono-num">2017</span>)
                   </p>
                 </article>
 
-                <article className="surface-card rounded-3xl p-6 space-y-2">
-                  <div className="font-mono text-xs text-[#ff9f0a]">
-                    Ireland (2003) · Fredericson (2000)
-                  </div>
-                  <h2 className="text-base font-semibold text-white">Hidden Muscle Weakness</h2>
-                  <p className="text-xs leading-relaxed text-white/75">
-                    Knee and shin pain frequently stem from 20%–36% hip abductor &amp; external
-                    rotator weakness (gluteus medius), allowing inward thigh collapse.
+                <article className="surface-card p-5 space-y-2">
+                  <h2 className="type-heading text-[var(--color-weak-text)]">
+                    Hidden Muscle Weakness
+                  </h2>
+                  <p className="type-body-sm text-[var(--text-secondary)]">
+                    Knee and shin pain frequently stem from{' '}
+                    <span className="font-mono-num">20%–36%</span> hip abductor and external rotator
+                    weakness (gluteus medius), allowing inward femoral collapse.
+                  </p>
+                  <p className="text-sm text-[var(--text-muted)]">
+                    Ireland (<span className="font-mono-num">2003</span>) · Fredericson (
+                    <span className="font-mono-num">2000</span>)
                   </p>
                 </article>
 
-                <article className="surface-card rounded-3xl p-6 space-y-2">
-                  <div className="font-mono text-xs text-[#30d158]">
-                    Silbernagel (2007) · Warden (2021)
-                  </div>
-                  <h2 className="text-base font-semibold text-white">Dosage &amp; Pain Rules</h2>
-                  <p className="text-xs leading-relaxed text-white/75">
-                    Tendons rebuild via 6–12 weeks of Heavy Slow Resistance (≤ 5/10 VAS, 24h
-                    settle), while bone stress demands a strict 0/10 focal pain threshold.
+                <article className="surface-card p-5 space-y-2">
+                  <h2 className="type-heading text-[var(--text-primary)]">
+                    Dosage &amp; Pain Thresholds
+                  </h2>
+                  <p className="type-body-sm text-[var(--text-secondary)]">
+                    Tendons rebuild via <span className="font-mono-num">6–12</span> weeks of Heavy
+                    Slow Resistance (<span className="font-mono-num">≤ 5/10</span> VAS,{' '}
+                    <span className="font-mono-num">24h</span> settle), while bone stress demands a
+                    strict <span className="font-mono-num">0/10</span> focal pain limit.
+                  </p>
+                  <p className="text-sm text-[var(--text-muted)]">
+                    Silbernagel (<span className="font-mono-num">2007</span>) · Warden (
+                    <span className="font-mono-num">2021</span>)
                   </p>
                 </article>
               </div>
 
-              <div className="surface-card rounded-3xl p-6 space-y-4">
-                <h2 className="text-base font-semibold text-white">Primary Reference Library</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {INJURIES.flatMap((inj) => inj.citations)
-                    .filter(
-                      (c, idx, arr) =>
-                        arr.findIndex((x) => x.identifier === c.identifier) === idx
-                    )
-                    .map((c) => (
-                      <a
-                        key={c.identifier}
-                        href={c.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="pressable surface-card-nested flex items-start justify-between gap-3 rounded-2xl p-4 hover:border-white/20"
-                      >
-                        <div className="space-y-1">
-                          <div className="font-mono text-xs text-[#5ac8fa]">
-                            {c.journal} ({c.year}) · {c.identifier}
-                          </div>
-                          <div className="text-xs font-medium text-white">{c.title}</div>
-                          <div className="text-xs text-white/65">{c.authors}</div>
-                        </div>
-                        <ArrowUpRight className="h-4 w-4 shrink-0 text-white/55" />
-                      </a>
-                    ))}
+              {/* Citations Grouped by Injury, Leading With the Clinical Finding */}
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="type-heading text-[var(--text-primary)]">
+                    Studies Grouped by Condition
+                  </h2>
+                  <span className="text-sm text-[var(--text-muted)]">
+                    <span className="font-mono-num">19</span> peer-reviewed references
+                  </span>
+                </div>
+
+                <div className="space-y-4">
+                  {INJURIES.map((inj) => (
+                    <section
+                      key={inj.id}
+                      aria-label={inj.name}
+                      className="surface-card p-5 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
+                        <h3 className="type-subheading text-[var(--text-primary)]">{inj.name}</h3>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleSelectInjury(inj.id)
+                            setActiveSection('explorer')
+                          }}
+                          className="text-sm font-medium text-[var(--color-action-text)] hover:underline cursor-pointer"
+                        >
+                          Inspect in 3D
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {inj.citations.map((c) => {
+                          const finding = CITATION_FINDINGS[c.identifier] ?? c.title
+                          return (
+                            <a
+                              key={c.identifier}
+                              href={c.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="pressable surface-card-nested flex items-start justify-between gap-3 p-4 hover:border-[var(--border-strong)]"
+                            >
+                              <div className="space-y-1.5 min-w-0">
+                                <p className="type-body-sm font-medium text-[var(--text-primary)]">
+                                  {finding}
+                                </p>
+                                <p className="text-sm text-[var(--text-secondary)]">{c.title}</p>
+                                <p className="text-sm text-[var(--text-muted)]">
+                                  {c.authors} · {c.journal} (
+                                  <span className="font-mono-num">{c.year}</span>)
+                                </p>
+                              </div>
+                              <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--color-action-text)] mt-1" />
+                            </a>
+                          )
+                        })}
+                      </div>
+                    </section>
+                  ))}
                 </div>
               </div>
 
-              <p className="text-xs text-white/60">
+              <p className="type-body-sm text-[var(--text-muted)]">
                 3D Anatomy: BodyParts3D, © The Database Center for Life Science, licensed under{' '}
                 <a
                   href="https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[#5ac8fa] underline"
+                  className="text-[var(--color-action-text)] underline"
                 >
                   CC BY-SA 2.1 Japan
                 </a>

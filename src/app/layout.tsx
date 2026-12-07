@@ -11,7 +11,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: 'STRIDE — 3D Running Injury & Rehab Lab',
   description:
-    'Interactive 3D anatomical explorer for runners: hover for localized X-ray muscle vision, click any painful spot for root-cause muscle weakness analysis, and follow evidence-based rehab schedules.',
+    'Interactive 3D anatomical explorer for runners: inspect the standing runner body, peel into muscle and skeleton layers, uncover root-cause muscle weakness, and follow evidence-based rehab schedules.',
 }
 
 export default function RootLayout({
@@ -20,11 +20,11 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className={`${jetbrainsMono.variable} dark`}>
+    <html lang="en" className={jetbrainsMono.variable}>
       <head>
-        <meta name="color-scheme" content="dark" />
+        <meta name="color-scheme" content="light" />
       </head>
-      <body className="antialiased bg-black text-[#f5f5f7] selection:bg-[#0a84ff]/30 selection:text-white">
+      <body className="antialiased bg-[var(--bg-canvas)] text-[var(--text-primary)] selection:bg-[var(--color-action-soft)] selection:text-[var(--text-primary)]">
         {children}
       </body>
     </html>
